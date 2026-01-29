@@ -5,4 +5,8 @@ __pycache__/
 .DS_Store
 .idea/
 .vscode/
+bin/
+lib/
+include/
+pyvenv.cfg
 
