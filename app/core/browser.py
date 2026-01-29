@@ -30,6 +30,39 @@ class LMSBrowser:
         self.driver: Optional[webdriver.Chrome] = None
         self.wait: Optional[WebDriverWait] = None
     
+    def _find_chrome_path(self) -> Optional[str]:
+        """플랫폼별 Chrome 경로 자동 감지"""
+        system = platform.system()
+        chrome_paths = []
+        
+        if system == 'Darwin':  # macOS
+            chrome_paths = [
+                '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome',
+                '/Applications/Google Chrome 2.app/Contents/MacOS/Google Chrome',
+                '/Applications/Chromium.app/Contents/MacOS/Chromium',
+                os.path.expanduser('~/Applications/Google Chrome.app/Contents/MacOS/Google Chrome'),
+                '/Applications/Google Chrome for Testing.app/Contents/MacOS/Google Chrome for Testing',
+            ]
+        elif system == 'Linux':
+            chrome_paths = [
+                '/usr/bin/google-chrome',
+                '/usr/bin/chromium-browser',
+                '/usr/bin/chromium',
+            ]
+        elif system == 'Windows':
+            chrome_paths = [
+                'C:\\Program Files\\Google\\Chrome\\Application\\chrome.exe',
+                'C:\\Program Files (x86)\\Google\\Chrome\\Application\\chrome.exe',
+                os.path.expanduser('~\\AppData\\Local\\Google\\Chrome\\Application\\chrome.exe'),
+            ]
+        
+        # 존재하는 첫 번째 경로 반환
+        for path in chrome_paths:
+            if os.path.exists(path):
+                return path
+        
+        return None
+    
     def start(self):
         """브라우저 시작 (remote-debugging-port 추가)"""
         from selenium.webdriver.chrome.service import Service
@@ -41,15 +74,20 @@ class LMSBrowser:
         chrome_options.add_argument('--disable-dev-shm-usage')
         chrome_options.add_argument('--remote-debugging-port=9222')  # 🔥 중요!
         
-        # Chrome binary 명시적 지정
-        chrome_options.binary_location = '/Applications/Google Chrome 2.app/Contents/MacOS/Google Chrome'
+        # Chrome binary 자동 감지
+        chrome_path = self._find_chrome_path()
+        if chrome_path:
+            chrome_options.binary_location = chrome_path
+            print(f"✓ Chrome 경로 자동 감지: {chrome_path}")
+        else:
+            print("⚠ Chrome 경로를 찾을 수 없습니다. 시스템 기본값 사용")
         
-        # ChromeDriver 경로
+        # ChromeDriver 경로 (플랫폼별 확장자 처리)
         project_root = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
-        chromedriver_path = os.path.join(project_root, 'drivers', 'chromedriver')
+        chromedriver_name = 'chromedriver.exe' if platform.system() == 'Windows' else 'chromedriver'
+        chromedriver_path = os.path.join(project_root, 'drivers', chromedriver_name)
         
-        print(f"✓ Chrome: {chrome_options.binary_location}")
-        print(f"✓ ChromeDriver: {chromedriver_path}")
+        print(f"✓ ChromeDriver 경로: {chromedriver_path}")
         
         try:
             service = Service(executable_path=chromedriver_path)
@@ -58,6 +96,11 @@ class LMSBrowser:
             print("✓ 브라우저 시작 완료")
         except Exception as e:
             print(f"❌ Chrome 시작 실패: {e}")
+            if platform.system() == 'Windows':
+                print("\n💡 Windows 문제 해결:")
+                print("1. ChromeDriver가 PATH에 있는지 확인하세요")
+                print("2. 또는 drivers/chromedriver.exe 파일이 존재하는지 확인하세요")
+                print("3. ChromeDriver 버전이 Chrome 버전과 일치하는지 확인하세요")
             raise
     
     def close(self):
@@ -513,11 +556,12 @@ class LMSBrowser:
                         col_texts = [col.text.strip() for col in cols]
                         
                         # 제출 기간 파싱 (예: "25-12-10 15:05 ~ 25-12-23 23:59")
-                        # 보통 2번째 컬럼 (인덱스 1)
+                        # 실제 테이블 구조: [번호, 제목, 제출기간, 제출여부, 진행여부, 등록일]
+                        # → 제출기간은 3번째 컬럼 (인덱스 2)
                         start_at = None
                         due_at = None
-                        if len(cols) > 1:
-                            period_text = cols[1].text.strip()
+                        if len(cols) > 2:
+                            period_text = cols[2].text.strip()
                             if "~" in period_text:
                                 parts = period_text.split("~")
                                 if len(parts) == 2:

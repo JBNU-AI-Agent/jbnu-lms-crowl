@@ -10,10 +10,9 @@ import time
 # API 서버 주소
 BASE_URL = "http://localhost:8000"
 
-# 전북대 계정 정보 (예시용 – 실제 값은 직접 입력)
-# ✅ 보안을 위해 깃허브에는 실제 학번/비밀번호를 올리지 않습니다.
-USERNAME = "YOUR_STUDENT_ID"  # 본인 학번을 직접 입력해서 사용하세요.
-PASSWORD = "YOUR_PASSWORD"    # 본인 비밀번호를 직접 입력해서 사용하세요.
+# 전북대 계정 정보 (여기에 본인 정보 입력)
+USERNAME = "202017448"  # 본인 학번
+PASSWORD = "rudwo001219@"  # 본인 비밀번호
 
 
 def print_section(title):
@@ -182,6 +181,13 @@ def get_courses(token):
                         print(f"         {importance} {n['title']}")
                         if created and created != 'N/A':
                             print(f"            작성일: {created}")
+                        body = n.get('body')
+                        if body:
+                            # 너무 길어지지 않게 앞부분만 미리보기
+                            preview = body.replace("\n", " ").strip()
+                            if len(preview) > 120:
+                                preview = preview[:120] + "..."
+                            print(f"            내용: {preview}")
                 
                 # 퀴즈/시험 상세 출력
                 if quizzes:
