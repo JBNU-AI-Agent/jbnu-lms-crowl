@@ -1,0 +1,55 @@
+{
+  "username": "202017448",
+  "saved_at": "2026-01-29T14:24:15.316350",
+  "cookies": [
+    {
+      "domain": "ieilms.jbnu.ac.kr",
+      "expiry": 1770269053,
+      "httpOnly": false,
+      "name": "AWSALB",
+      "path": "/",
+      "sameSite": "Lax",
+      "secure": false,
+      "value": "13hXfFUDuzbIJBRLkUfMdS7kfDJUj4YR7uEvl5iyldgks/uc/t8++E77mWgRblTef50cPxNcUkj9GZrwFS71QX3CD4S2pqQndcXupdpd2kNKVaOKZjXUL12JtvPV"
+    },
+    {
+      "domain": "ieilms.jbnu.ac.kr",
+      "expiry": 1770269053,
+      "httpOnly": false,
+      "name": "AWSALBCORS",
+      "path": "/",
+      "sameSite": "None",
+      "secure": true,
+      "value": "13hXfFUDuzbIJBRLkUfMdS7kfDJUj4YR7uEvl5iyldgks/uc/t8++E77mWgRblTef50cPxNcUkj9GZrwFS71QX3CD4S2pqQndcXupdpd2kNKVaOKZjXUL12JtvPV"
+    },
+    {
+      "domain": ".jbnu.ac.kr",
+      "expiry": 1804224252,
+      "httpOnly": false,
+      "name": "_ga_FBDVPJE94W",
+      "path": "/",
+      "sameSite": "Lax",
+      "secure": false,
+      "value": "GS2.1.s1769664234$o1$g1$t1769664252$j42$l0$h0"
+    },
+    {
+      "domain": ".jbnu.ac.kr",
+      "expiry": 1804224234,
+      "httpOnly": false,
+      "name": "_ga",
+      "path": "/",
+      "sameSite": "Lax",
+      "secure": false,
+      "value": "GA1.1.1195858320.1769664234"
+    },
+    {
+      "domain": "ieilms.jbnu.ac.kr",
+      "httpOnly": true,
+      "name": "JSESSIONID",
+      "path": "/",
+      "sameSite": "Strict",
+      "secure": true,
+      "value": "1D0CC3F683EF59FA6ABB5FA28F5A195C.i-0c156e517c7e97d65"
+    }
+  ]
+}
