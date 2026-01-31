@@ -506,6 +506,99 @@ class LMSBrowser:
         except:
             return None
 
+    def _clean_notice_body(self, body_text: str) -> str:
+        """공지 본문만 남김. 메뉴·breadcrumb·메타(제목/파일/조회수/작성자/작성일) 줄은 전부 제거."""
+        if not body_text or not body_text.strip():
+            return body_text or ""
+        s = body_text.strip()
+
+        # 0) 본문은 "작성일 :" / "작성자 :" 뒤에 오는 경우가 많음 → 그 뒤만 사용
+        for marker in ["작성일 :", "작성일:", "작성자 :", "작성자:"]:
+            if marker in s:
+                parts = s.split(marker, 1)
+                if len(parts) == 2:
+                    after_meta = parts[1].strip()
+                    lines_after = after_meta.split("\n")
+                    start = 0
+                    if lines_after and re.match(r"^\d{4}-\d{2}-\d{2}", lines_after[0].strip()):
+                        start = 1
+                    body_candidate = "\n".join(lines_after[start:]).strip()
+                    if len(body_candidate) > 20:
+                        s = body_candidate
+                        break
+                break
+
+        # 1) "제목 : [본문] 파일 : ..." 형태일 때: 제목~파일 앞까지만 (작성일 뒤 본문이 없을 때)
+        if "제목" in s and "파일" in s and "작성일" not in s[:50]:
+            try:
+                if "제목 :" in s:
+                    after_title = s.split("제목 :", 1)[1].strip()
+                elif "제목:" in s:
+                    after_title = s.split("제목:", 1)[1].strip()
+                else:
+                    after_title = s
+                for sep in ["파일 :", "파일:"]:
+                    if sep in after_title:
+                        after_title = after_title.split(sep, 1)[0].strip()
+                        break
+                for cut in ["조회수 :", "조회수:", "작성자 :", "작성자:", "작성일 :", "작성일:"]:
+                    if cut in after_title:
+                        after_title = after_title.split(cut, 1)[0].strip()
+                if after_title and len(after_title) > 15:
+                    s = after_title
+            except Exception:
+                pass
+
+        # 2) "OOOO학기 ... 강의 공지사항 제목 :" 같은 prefix 제거
+        if "강의 첫 화면" in s or "강의 공지사항" in s:
+            for marker in ["강의 공지사항 제목 :", "강의 공지사항 제목:"]:
+                if marker in s:
+                    parts = s.split(marker, 1)
+                    if len(parts) == 2 and parts[1].strip():
+                        s = parts[1].strip()
+                    break
+
+        # 3) "더보기 ∨" 뒤만
+        if "더보기 ∨" in s or "더보기∨" in s:
+            for sep in ["더보기 ∨ ", "더보기 ∨", "더보기∨ "]:
+                if sep in s:
+                    parts = s.split(sep, 1)
+                    if len(parts) == 2 and len(parts[1].strip()) > 10:
+                        s = parts[1].strip()
+                    break
+
+        # 4) 줄 단위: 메뉴·breadcrumb·메타 줄은 전부 제거 (본문만 남김)
+        menu_breadcrumb_patterns = [
+            "|마이페이지", "|쪽지", "|메모", "|로그아웃", "|English",
+            "|고객센터", "|사이트맵", "앱 다운로드", "내 강의", "강의 대화",
+            "주차별강의", "공지사항 더보기", "강의 첫 화면", "강의  공지사항", "공지사항 |",
+            "강의 공지사항 제목", "강의 공지사항 공지사항",
+        ]
+        lines = s.split("\n")
+        cleaned = []
+        for line in lines:
+            line_stripped = line.strip()
+            if not line_stripped:
+                continue
+            # 메뉴/브레드크럼 포함한 줄은 길이 상관없이 제거
+            if any(p in line_stripped for p in menu_breadcrumb_patterns):
+                continue
+            if "|마이페이지" in line_stripped or "|쪽지" in line_stripped:
+                continue
+            # 메타 라벨만 있는 줄 제거 (제목 :, 파일 :, 조회수 :, 작성자 :, 작성일 :)
+            if re.match(r"^(제목|파일|조회수|작성자|작성일)\s*:\s*", line_stripped):
+                continue
+            # "OO학기 OOO(분반)" 같은 breadcrumb 한 줄 제거
+            if re.match(r"^\d{4}-\d학기\s+.+\(\d*분반", line_stripped) and len(line_stripped) < 80:
+                continue
+            cleaned.append(line_stripped)
+        result = "\n".join(cleaned).strip()
+
+        # 5) 파일명만 있으면 본문으로 쓰지 않음
+        if result and len(result) < 80 and re.search(r"\.(pdf|hwp|docx?|xlsx?|zip)$", result, re.I):
+            return ""
+        return result if result else s
+
     def _crawl_assignments(self, course_id: str, course_name: str) -> List[dict]:
         """레포트 목록 크롤링 (자동 페이지네이션)"""
         url = f"https://ieilms.jbnu.ac.kr/paper/paperList.jsp?group_id={course_id}"
@@ -537,6 +630,9 @@ class LMSBrowser:
                             continue
                         
                         title = title_elem.text.strip()
+                        title_attr = (title_elem.get_attribute("title") or "").strip()
+                        if title_attr and len(title_attr) > len(title):
+                            title = title_attr
                         if not title or title == "" or len(title) < 2:
                             continue
                         
@@ -677,6 +773,10 @@ class LMSBrowser:
                             continue
                         
                         title = title_elem.text.strip()
+                        # 목록에서 잘린 제목일 수 있음 → 툴팁(title 속성)에 전체 제목이 있으면 사용
+                        title_attr = (title_elem.get_attribute("title") or "").strip()
+                        if title_attr and len(title_attr) > len(title):
+                            title = title_attr
                         if not title or len(title) < 2:  # ✅ 최소 2글자
                             continue
                         
@@ -702,42 +802,82 @@ class LMSBrowser:
                                 created_at = text
                                 break
                         
-                        # 중요 공지 여부
-                        is_important = "공지" in title or "중요" in title or "notice" in row.get_attribute("class").lower()
+                        # 중요 공지 여부 (제목에 "중요"가 명시적으로 포함되거나, 특정 클래스가 있는 경우만)
+                        row_class = row.get_attribute("class") or ""
+                        is_important = "중요" in title or "important" in row_class.lower()
 
-                        # 상세 페이지에서 본문 크롤링
+                        # 상세 페이지에서 본문 크롤링 (전체 본문 수집)
                         body_text = None
                         try:
                             current_window = self.driver.current_window_handle
-                            # 새 탭 열기
                             self.driver.execute_script("window.open(arguments[0], '_blank');", detail_url)
                             time.sleep(1)
                             self.driver.switch_to.window(self.driver.window_handles[-1])
 
-                            # 본문 영역 찾기 (여러 후보 셀렉터 시도)
+                            # 스크롤을 내려서 lazy 로딩/접힌 본문이 모두 로드되게 함
+                            try:
+                                self.driver.execute_script("window.scrollTo(0, document.body.scrollHeight);")
+                                time.sleep(0.5)
+                                self.driver.execute_script("window.scrollTo(0, 0);")
+                                time.sleep(0.3)
+                            except Exception:
+                                pass
+
+                            # 본문 후보: 여러 셀렉터에서 텍스트 수집 후 가장 긴 것 사용 (전체 본문 확보)
                             content_selectors = [
+                                "table.board_view td.cont",
+                                "table.board_view td.view",
+                                ".board_view td.cont",
+                                ".board_view .view_content",
+                                "div.view_content",
+                                "td.cont",
                                 "div.board_view",
                                 "div.view",
                                 "div#contents",
                                 "div.article",
                                 "div.cont",
                             ]
+                            best_text = ""
                             for sel in content_selectors:
                                 try:
-                                    elem = self.driver.find_element(By.CSS_SELECTOR, sel)
-                                    text = elem.text.strip()
-                                    if text:
-                                        body_text = text
-                                        break
-                                except:
+                                    elems = self.driver.find_elements(By.CSS_SELECTOR, sel)
+                                    for elem in elems:
+                                        text = (elem.text or "").strip()
+                                        if text and len(text) > len(best_text) and len(text) > 20:
+                                            best_text = text
+                                except Exception:
                                     continue
+                            if best_text:
+                                body_text = best_text
 
-                            # 그래도 못 찾으면 body 전체 텍스트 fallback
+                            # fallback: body 전체
                             if not body_text:
                                 try:
                                     body_text = self.driver.find_element(By.TAG_NAME, "body").text.strip()
-                                except:
+                                except Exception:
                                     body_text = None
+
+                            # 상세 페이지에서 전체 제목 추출 (목록에서 잘렸을 수 있음)
+                            if body_text and ("제목" in body_text and "파일" in body_text):
+                                try:
+                                    if "제목 :" in body_text:
+                                        after_title = body_text.split("제목 :", 1)[1].strip()
+                                    elif "제목:" in body_text:
+                                        after_title = body_text.split("제목:", 1)[1].strip()
+                                    else:
+                                        after_title = ""
+                                    if after_title:
+                                        for sep in ["파일 :", "파일:", "조회수 :", "조회수:", "작성자 :", "작성자:", "작성일 :", "작성일:"]:
+                                            if sep in after_title:
+                                                after_title = after_title.split(sep, 1)[0].strip()
+                                                break
+                                        if after_title and len(after_title) > len(title):
+                                            title = after_title
+                                except Exception:
+                                    pass
+                            # 상단/사이드 메뉴 등 불필요한 텍스트 제거 (공지 본문만 남기기)
+                            if body_text:
+                                body_text = self._clean_notice_body(body_text)
                         except Exception as e:
                             # 상세 페이지 크롤링 실패해도 전체 흐름은 유지
                             body_text = None
@@ -822,6 +962,9 @@ class LMSBrowser:
                                 continue
                             
                             title = title_elem.text.strip()
+                            title_attr = (title_elem.get_attribute("title") or "").strip()
+                            if title_attr and len(title_attr) > len(title):
+                                title = title_attr
                             if not title or len(title) < 2:  # ✅ 최소 2글자
                                 continue
                             
@@ -897,6 +1040,9 @@ class LMSBrowser:
                                 continue
                             
                             title = title_elem.text.strip()
+                            title_attr = (title_elem.get_attribute("title") or "").strip()
+                            if title_attr and len(title_attr) > len(title):
+                                title = title_attr
                             if not title or len(title) < 2:  # ✅ 최소 2글자
                                 continue
                             

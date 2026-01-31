@@ -32,6 +32,7 @@ class LMSItem(BaseModel):
     
     # 공지(notice) 전용 필드
     is_important: Optional[bool] = False
+    body: Optional[str] = None  # 공지 본문 (상세 페이지에서 추출)
     
     # 자료(material) 전용 필드
     material_type: Optional[str] = None  # video, document, live

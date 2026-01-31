@@ -1,6 +1,15 @@
 """
 FastAPI 메인 애플리케이션
 """
+import os
+from pathlib import Path
+from dotenv import load_dotenv
+
+# .env 로드 (프로젝트 루트 + 현재 디렉터리)
+_project_root = Path(__file__).resolve().parent.parent
+load_dotenv(_project_root / ".env")
+load_dotenv(".env")  # cwd 기준 fallback
+
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 from app.api import auth, crawler
@@ -60,9 +69,12 @@ def health_check():
 @app.on_event("startup")
 def startup_event():
     """서버 시작 시 초기화"""
+    mongo_uri = os.getenv("MONGO_URI", "")
+    mongo_ok = "설정됨 (DB 저장 활성화)" if mongo_uri else "없음 (DB 저장 비활성화)"
     print("=" * 60)
     print("JBNU LMS Crawler API 서버 시작")
     print("=" * 60)
+    print(f"🗄️  MongoDB: {mongo_ok}")
     print("📚 API 문서: http://localhost:8000/docs")
     print("🔐 인증 API: http://localhost:8000/auth")
     print("📖 크롤링 API: http://localhost:8000/courses")

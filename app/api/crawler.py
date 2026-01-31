@@ -74,6 +74,7 @@ def get_courses(
             
             if match:
                 course_id = match.group(1)
+                course_data['id'] = course_id
                 print(f"🔍 {course_data['name']} (ID: {course_id}) 상세 정보 수집 중...")
                 
                 # 상세 항목 수집
@@ -82,12 +83,26 @@ def get_courses(
                 course_data['items'] = items
                 detailed_courses.append(course_data)
             else:
+                course_data['id'] = course_data.get('id', '')
                 print(f"⚠️ {course_data['name']} - course_id 추출 실패 (URL: {course_data['url']})")
                 course_data['items'] = []
                 detailed_courses.append(course_data)
         
         # 브라우저 종료
         browser.close()
+        
+        # MongoDB Cloud에 저장 (MONGO_URI 설정 시)
+        try:
+            from app.services.persist import save_crawled_items
+            n = save_crawled_items(username, detailed_courses)
+            if n == 0:
+                import os
+                if not os.getenv("MONGO_URI"):
+                    print("⚠️ MONGO_URI가 비어 있어 DB에 저장하지 않았습니다. .env 확인 후 서버를 재시작하세요.")
+        except Exception as e:
+            import traceback
+            print(f"⚠️ MongoDB 저장 실패: {e}")
+            traceback.print_exc()
         
         return CoursesResponse(courses=detailed_courses)
     

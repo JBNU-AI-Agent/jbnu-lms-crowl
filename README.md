@@ -40,6 +40,22 @@ pip install -r requirements.txt
 
 ChromeDriver는 webdriver-manager가 자동으로 설치하므로 별도 설치가 필요 없습니다!
 
+### 4. MongoDB Cloud (Atlas) 연동 (선택)
+
+크롤링 결과를 MongoDB Cloud에 저장하려면:
+
+1. [MongoDB Atlas](https://www.mongodb.com/cloud/atlas)에서 클러스터 생성
+2. **Connect** → **Drivers** → Connection string 복사
+3. 프로젝트 루트에 `.env` 파일 생성 후 아래 추가 (비밀번호만 본인 값으로 치환):
+
+```env
+MONGO_URI=mongodb+srv://<username>:<password>@<cluster>.mongodb.net/?retryWrites=true&w=majority
+MONGO_DB=jbnu_lms
+```
+
+4. `/courses/{username}` API 호출 시 크롤링이 끝나면 자동으로 `lms_items` 컬렉션에 **upsert**됩니다.
+   - `MONGO_URI`가 없으면 DB 저장은 건너뛰고 API 응답만 반환합니다.
+
 ---
 
 ## 실행 방법
@@ -166,9 +182,14 @@ jbnu.ib/
 │   │   └── crawler.py       # 크롤링 API (강의 목록)
 │   ├── core/
 │   │   ├── __init__.py
-│   │   ├── browser.py       # Playwright 브라우저 관리
+│   │   ├── browser.py       # Selenium 브라우저 관리
 │   │   ├── config.py        # 설정 및 상수
+│   │   ├── db.py            # MongoDB 연결 및 인덱스
+│   │   ├── db_utils.py      # 날짜 변환, dedup_key 생성
 │   │   └── session.py       # 세션 및 쿠키 관리
+│   ├── services/
+│   │   ├── __init__.py
+│   │   └── persist.py       # 크롤링 결과 → MongoDB 저장
 │   └── models/
 │       ├── __init__.py
 │       └── schemas.py       # Pydantic 데이터 모델
